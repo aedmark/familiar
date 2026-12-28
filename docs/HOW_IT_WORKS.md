@@ -35,11 +35,7 @@ Only `git.blood` runs another program. `tend.blood` and `beast.blood` are pure: 
 
 ## Staying harmless
 
-- **It only looks.** Every git command it runs is a reading one, and each gets `--no-optional-locks`, which stops `git status` from refreshing git's index as a side effect.
-- **It cannot hang for long.** Each git command is stopped after 20 seconds.
-- **Suggested commands are safe to paste.** A branch name may legally contain `$`, `;` or quotes, so `quote` turns each name into a single shell word.
-- **Names cannot control your terminal.** `tidy` replaces control characters in folder and branch names with `?`. A merged branch with such a name is left out of the list.
-- **Its permissions are declared.** `package.blood` limits the program to running processes, the clock, environment variables and standard input and output. Reading files and using the network are not on the list.
+Familiar only looks, its suggested commands are safe to paste, and names from a repository cannot control your terminal. [ARCHITECTURE.md](ARCHITECTURE.md) lists each of these rules with what enforces it.
 
 ## Enough Blood to read the code
 
@@ -85,10 +81,4 @@ One thing to know first: adding a species, name, title or hat changes how the pi
 
 ## The tests
 
-`blood test` runs all 13. Some check one example. Others are property tests: they invent inputs and check a rule that must always hold, such as "a quoted branch name is exactly one shell word". Each tries 8 sets of inputs by default. To try a thousand:
-
-```sh
-blood test -k "shell word" --seeds 0:1000
-```
-
-The tests never run the real git, so after changing `gather`, also run `./familiar` in a real repository.
+The tests never run the real git, so after changing `gather`, also run `./familiar` in a real repository. [TESTING.md](TESTING.md) covers the commands, what they prove and what they miss.

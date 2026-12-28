@@ -140,6 +140,11 @@ test "control characters never reach the terminal" {
     assert is_clean("café")
 }
 
+test "a refusal keeps the first line and no control characters" {
+    assert refusal("fatal: x\x1b[31mred: gone\nmore\n").why == "fatal: x?[31mred: gone"
+    assert refusal("").why == "git gave no reason"
+}
+
 test "the same commit hatches the same creature" (seed: u64, mut t: std.Tape) {
     let s = t.pick(std.u64.MAX)
     assert hatch(s) == hatch(s)

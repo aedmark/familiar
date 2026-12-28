@@ -20,16 +20,16 @@ pub layer Git.At(dir: str): Git needs { std.sys.Process } {
         for a in args { cmd.args.push(a.clone()) }
         cmd.timeout_ns = 20000000000
         try { std.sys.Process.run(cmd)?.stdout } catch {
-            std.sys.Nonzero { output } => fail Refused { why: first_line(output.stderr) }
-            std.sys.IoError { path, kind } => fail Refused { why: "$path: $kind" }
+            std.sys.Nonzero { output } => fail refusal(output.stderr)
+            std.sys.IoError { path, kind } => fail refusal("$path: $kind")
         }
     }
 }
 
-/// Git explains itself at length; its first line is the reason.
-fn first_line(s: str) -> str {
-    for line in s.lines() { return line.trim() }
-    "git gave no reason"
+/// Git explains itself at length; its first line is the reason. It may quote a folder name, so it is tidied.
+pub fn refusal(text: str) -> Refused {
+    for line in text.lines() { return Refused { why: tidy(line.trim()) } }
+    Refused { why: "git gave no reason" }
 }
 
 /// What is true of a repository right now.

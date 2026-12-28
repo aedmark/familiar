@@ -138,3 +138,9 @@ The link needs making only once: after a change, `blood build -o ./familiar` upd
 | A different creature from a colleague's | One of you has a shallow clone, whose history starts at a later commit. `git fetch --unshallow` brings back the real one. |
 | No colour | Colour is only for terminals. Pipes, prompts, `TERM=dumb` and `NO_COLOR` all turn it off. |
 | `familiar: command not found` | The link in `~/.local/bin` is missing, or this folder has moved. Rebuild, and link it again. |
+
+## Working on it
+
+[How it works](docs/HOW_IT_WORKS.md) is the place to start. Planned work is in the [roadmap](ROADMAP.md), the reasons behind the design are in [decisions](docs/DECISIONS.md), and the [handoff](docs/HANDOFF.md) says where things stand today. The [documentation map](docs/README.md) lists the rest.
+
+The repository keeps its own memory with [The Manifold](https://github.com/aedmark/the-manifold), so a person or a coding agent can pick it up cold.
