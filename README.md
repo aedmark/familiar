@@ -123,6 +123,7 @@ Familiar is written in [Blood](https://github.com/anomalyco/blood), a young lang
 If the shell cannot find `blood`, add its folder to your `PATH` first. For a copy in `~/.local/blood`, that is `fish_add_path ~/.local/blood` in fish, or `export PATH="$HOME/.local/blood:$PATH"` in bash and zsh.
 
 ```sh
+git clone https://github.com/aedmark/familiar && cd familiar
 blood test
 blood build -o ./familiar
 ln -s "$PWD/familiar" ~/.local/bin/familiar
@@ -144,3 +145,9 @@ The link needs making only once: after a change, `blood build -o ./familiar` upd
 [How it works](docs/HOW_IT_WORKS.md) is the place to start. Planned work is in the [roadmap](ROADMAP.md), the reasons behind the design are in [decisions](docs/DECISIONS.md), and the [handoff](docs/HANDOFF.md) says where things stand today. The [documentation map](docs/README.md) lists the rest.
 
 The repository keeps its own memory with [The Manifold](https://github.com/aedmark/the-manifold), so a person or a coding agent can pick it up cold.
+
+Found a security problem? See [security](docs/SECURITY.md).
+
+## Licence
+
+MIT. See [`LICENSE`](LICENSE).

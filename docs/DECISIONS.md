@@ -62,6 +62,13 @@ and a second checker than a tool this size needs).
 - Archive: when the handoff's log passes ten sessions. The checker already looks for `docs/archive/`.
 - Local models: if delegation is wanted here.
 **Review trigger:** Any of the events above.
+**Update, 2026-12-28:** The project is public (D-006), so `docs/SECURITY.md` was added. The rest still stand.
+
+## D-006 Public, under the MIT licence  (2026-12-28, status: accepted)
+**Context:** Q-001. The repository was already public, with no licence, which let people read it and not use it.
+**Decision:** Public at `aedmark/familiar`, under the plain MIT text The Manifold uses.
+**Consequences:** Everything pushed is published. The licence covers this source. A built program also contains parts of
+Blood's standard library, so read Blood's licence and third-party notices before publishing binaries (P3-02).
 
 ## Held tensions
 
@@ -82,5 +89,4 @@ creatures is the cheap moment.
 
 Questions for the maintainer. Numbers are permanent; an answered question stays, with the answer and its date.
 
-- **Q-001** Will Familiar be public? (asked 2026-12-28 at adoption; blocks P3-01. The repository is private and has no
-  licence.)
+- **Q-001** ~~Will Familiar be public?~~ Answered 2026-12-28 by the maintainer: yes, under the MIT licence, D-006.

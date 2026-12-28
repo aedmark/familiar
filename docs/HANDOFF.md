@@ -10,13 +10,13 @@ Rules: [AGENTS.md](../AGENTS.md). Plan: [ROADMAP.md](../ROADMAP.md). Rules of th
 
 ## Current state
 
-_Last updated: 2026-12-28, session 2, on `main` after `1409684`: The Manifold adopted, and one fix to error text. Run
-`git status` to see whether it is committed yet._
+_Last updated: 2026-12-28, session 2, on `main` after `5ba9524`: the MIT licence and security notes added. Run
+`git status` to see whether they are committed yet._
 
 **Session owner:** none.
 
 **Where things stand:** Version 0.1.0 works and is in daily reach: linked into the maintainer's `~/.local/bin` and shown
-in their fish prompt. The biggest gap is time. Nobody has lived with its thresholds or its jokes for longer than a day.
+in their fish prompt. It is public at `aedmark/familiar`, under the MIT licence. The biggest gap is time. Nobody has lived with its thresholds or its jokes for longer than a day.
 
 **Verified** (2026-12-28, Linux x86-64, Blood 0.0.26)
 
@@ -47,7 +47,7 @@ The roadmap's items are proposals; the maintainer has not ranked them. Suggested
 
 ## Open questions for the maintainer
 
-- Q-001, whether Familiar will be public. It blocks P3-01 only.
+None.
 
 ## Session log
 
@@ -69,7 +69,8 @@ Template:
 **Goal:** Give future work here the same footing as BeSpoke.
 **Changed:** Added the roadmap, handoff, architecture, decisions, testing, documentation map and checker; rewrote
 `AGENTS.md`. Error text now passes through `tidy` (`refusal` in `git.blood`), with a test.
-**Decisions:** D-005; D-001 to D-004 and T-001 recorded from session 1.
+**Decisions:** D-005; D-001 to D-004 and T-001 recorded from session 1. Then D-006, answering Q-001: public, MIT,
+with `LICENSE` and `docs/SECURITY.md` added.
 **Verified:** The table above.
 **Problems / corrections:** The tour of the code said names could not control the terminal. A missing folder's name could,
 through the error message. Writing the rule down as an invariant is what prompted the check.

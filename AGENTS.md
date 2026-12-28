@@ -63,8 +63,8 @@ A repository is one Zone. Its rules apply here and nowhere else.
 1. Run the checks appropriate to the change, following `docs/TESTING.md`. Record failures and anything not run.
 2. Review the diff for unrelated edits, generated files, credentials, stale names, and documentation drift.
 3. Update `docs/HANDOFF.md` if work will continue in another session or if the repository's current state changed.
-4. Update the roadmap item, decision record, and architecture only when their documented update trigger applies (see
-   `docs/README.md`).
+4. Update the roadmap item, decision record, architecture, and security notes only when their documented update trigger
+   applies (see `docs/README.md`).
 5. Run `python3 tools/check_docs.py` and report the result.
 6. When the session log reaches its limit or a phase closes, run a consolidation pass: fold repeated lessons into
    `AGENTS.md` or `docs/DECISIONS.md`, archive finished roadmap phases, delete held tensions that no longer hold, and
@@ -80,7 +80,8 @@ Direct to `main`: a single maintainer, no pull requests.
 - Default branch: `main`. Agents commit and push only when the maintainer asks.
 - Commit format: imperative present tense, citing a roadmap ID where one applies.
 - Version: `0.1.0`, written in both `package.blood` and `main.blood`; change them together. There are no releases yet.
-- Ask before adding a dependency, publishing, or changing the repository's visibility.
+- Licence: MIT (D-006). The repository is public, so everything pushed is published.
+- Ask before adding a dependency, publishing a release, or changing repository settings.
 
 Never force-push, rewrite shared history, publish, or delete data without explicit permission.
 
@@ -133,6 +134,8 @@ Things an agent must not change without explicit permission.
 | `docs/ARCHITECTURE.md` | Invariants and what enforces them, boundaries, dependencies, failure modes |
 | `docs/DECISIONS.md` | Append-only decisions, held tensions, open questions |
 | `docs/TESTING.md` | Commands, what they prove, limitations, pitfalls |
+| `docs/SECURITY.md` | Reporting, and what Familiar does not protect against |
+| `LICENSE` | MIT |
 | `tools/check_docs.py` | Documentation consistency checks |
 | `git.blood` | Asks git; the only file that runs another program |
 | `tend.blood` | Facts to needs, needs to mood |

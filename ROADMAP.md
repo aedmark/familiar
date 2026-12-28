@@ -28,9 +28,11 @@ Goal: fewer ways to lose work without hearing about it.
   new work on a new branch goes unmentioned. Done when such a branch raises a need in a repository that has a remote.
   (Origin: found while documenting the limits, 2026-12-28)
 
-## Phase 3: Share it (only if wanted)
+## Phase 3: Share it
 
-Not committed. Waits on Q-001.
+Goal: a stranger can find it, build it, and trust it. The maintainer chose public and MIT on 2026-12-28 (D-006).
 
-- [ ] P3-01 Make it ready for other people: a licence, a run on macOS, and a build someone else has followed from the
-  README. (Origin: agent, 2026-12-28)
+- [ ] P3-01 Make it ready for other people. Done: the licence (2026-12-28). Left: a run on macOS, and a build someone
+  else has followed from the README. (Origin: agent, 2026-12-28)
+- [ ] P3-02 Downloadable builds, so people need not install Blood. Read Blood's licence and third-party notices first,
+  and ship what they ask for. (Origin: agent, 2026-12-28)
