@@ -122,7 +122,7 @@ pub fn read_merged(text: str, current: str) -> Vec<str> {
     out
 }
 
-/// Asks git everything. Only the first question can fail; a later refusal leaves its fact at zero.
+/// Asks git everything. The first two questions must succeed; a later refusal leaves its fact at zero.
 pub fn gather() -> Facts needs { Git } fails { Refused } {
     let f = Facts {}
     let top = Git.ask(["rev-parse", "--show-toplevel"])?
@@ -140,7 +140,7 @@ pub fn gather() -> Facts needs { Git } fails { Refused } {
             f.born = std.num.parse_u64(w[1]) ?? 0
         }
     }
-    f.todos = sum_counts(Git.ask(["grep", "-cIwE", "TODO|FIXME|HACK"]) ?? "")
+    f.todos = sum_counts(Git.ask(["grep", "-cIwE", "TODO|FIXME|HACK", "--", ":/"]) ?? "")
     f.merged = read_merged(Git.ask([
         "for-each-ref", "--merged=HEAD", "--format=%(refname:short)%09%(worktreepath)", "refs/heads",
     ]) ?? "", f.branch)

@@ -88,7 +88,7 @@ pub fn needs_of(f: Facts, now: u64) -> Vec<Need> {
     if f.todos >= 20 {
         out.push(Need { kind: .Todo, n: f.todos, heft: 1,
             fact: "${count(f.todos, "line", "lines")} marked TODO, FIXME or HACK",
-            fix: "git grep -nwE 'TODO|FIXME|HACK'" })
+            fix: "git grep -nwE 'TODO|FIXME|HACK' -- :/" })
     }
     out.sort_by { (a: Need, b: Need) -> Ordering => b.heft.cmp(a.heft) }
     out
