@@ -4,8 +4,9 @@ What Familiar trusts, and how to report a problem. It is not a claim that the pr
 
 ## Report a problem
 
-Open an [issue](https://github.com/aedmark/familiar/issues) that says you have found a security problem, without the
-details. The maintainer will arrange a private way to send them. Only the latest `main` gets fixes.
+Report it privately [on GitHub](https://github.com/aedmark/familiar/security/advisories/new) (you need a GitHub account).
+Please do not open a public issue. Say what happened, how to make it happen again, and which commit and system you used.
+Only the latest `main` gets fixes.
 
 ## What matters here
 

@@ -10,8 +10,8 @@ Rules: [AGENTS.md](../AGENTS.md). Plan: [ROADMAP.md](../ROADMAP.md). Rules of th
 
 ## Current state
 
-_Last updated: 2026-12-28, session 2, on `main` after `5ba9524`: the MIT licence and security notes added. Run
-`git status` to see whether they are committed yet._
+_Last updated: 2026-12-28, session 2, on `main` after `a939eb5`: private vulnerability reporting is on, and
+`docs/SECURITY.md` points to it. Run `git status` to see whether that is committed yet._
 
 **Session owner:** none.
 
