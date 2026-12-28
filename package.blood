@@ -1,0 +1,6 @@
+Package {
+    name: "familiar"
+    version: "0.1.0"
+    entry: "familiar.main"
+    caps: [.Process, .Clock, .Env, .Stdio]
+}

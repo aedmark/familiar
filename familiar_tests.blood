@@ -1,0 +1,171 @@
+namespace familiar
+
+const NOW: u64 = 1800000000
+
+/// A tidy repository: one commit an hour ago, a remote, nothing pending.
+fn tidy_repo() -> Facts {
+    Facts {
+        name: "shed", branch: "main", root: "3b2c8269e143d08e89ff6e2b08a2a5268927ca88",
+        born: NOW - 864000, last: NOW - 3600, hatched: true, upstream: true, has_remote: true,
+    }
+}
+
+/// Git with canned answers. It refuses any question Familiar has no business asking.
+layer Git.Canned: Git {
+    fn ask(args: Vec<str>) -> str fails { Refused } {
+        match args[0] {
+            "rev-parse" => "/home/someone/shed\n"
+            "status" => "# branch.oid 3b2c\n# branch.head topic\n# branch.upstream origin/topic\n# branch.ab +4 -2\n# stash 1\n1 .M N... 100644 100644 100644 aa bb a.txt\n2 R. N... 100644 100644 100644 aa bb R100 c.txt\tb.txt\nu UU N... 1 2 3 4 a b c d.txt\n? new file.txt\n"
+            "remote" => "origin\n"
+            "log" => if args[1] == "-1" { "1799990000\n" } else {
+                "ffffffffffffffffffffffffffffffffffffffff 1799000000\n3b2c8269e143d08e89ff6e2b08a2a5268927ca88 1790000000\n"
+            }
+            "grep" => "src/a:b.c:12\nREADME.md:9\n"
+            "for-each-ref" => "topic\t/home/someone/shed\nmain\t\nold-idea\t\nelsewhere\t/tmp/tree\n"
+            other => fail Refused { why: "unexpected question: $other" }
+        }
+    }
+}
+
+layer Git.Nowhere: Git {
+    fn ask(_args: Vec<str>) -> str fails { Refused } { fail Refused { why: "not a git repository" } }
+}
+
+test "gather reads every answer" {
+    provide { Git.Canned } {
+        let f = gather()?
+        assert f.name == "shed"
+        assert f.branch == "topic"
+        assert f.changed == 2
+        assert f.conflicts == 1
+        assert f.untracked == 1
+        assert f.ahead == 4
+        assert f.behind == 2
+        assert f.stashes == 1
+        assert f.todos == 21
+        assert f.born == 1790000000
+        assert f.root.starts_with("3b2c8269")
+        assert f.merged.len() == 1 && f.merged[0] == "old-idea"
+    }
+}
+
+test "outside a repository the reason survives" {
+    provide { Git.Nowhere } {
+        let why = try { gather()?.name } catch { Refused { why } => why }
+        assert why == "not a git repository"
+    }
+}
+
+test "a tidy repository needs nothing" {
+    let f = tidy_repo()
+    let needs = needs_of(f, NOW)
+    assert needs.is_empty()
+    assert mood_of(f, needs, NOW) == .Content
+    assert mood_of(f, needs, NOW + 86400 * 40) == .Asleep
+}
+
+test "a day's ordinary work is not nagged about, and leaving it is" {
+    let f = Facts { changed: 3, untracked: 1, ahead: 1, ..tidy_repo() }
+    assert needs_of(f, NOW).is_empty()
+    assert needs_of(f, NOW + 86400 * 3).len() == 3
+}
+
+test "a repository with no commits is an egg" {
+    let f = Facts { name: "new", untracked: 50 }
+    let needs = needs_of(f, NOW)
+    assert needs.is_empty()
+    assert mood_of(f, needs, NOW) == .Egg
+}
+
+test "conflicts come first and turn it feral" {
+    let f = Facts { conflicts: 2, stashes: 1, has_remote: false, detached: true, ..tidy_repo() }
+    let needs = needs_of(f, NOW)
+    assert needs[0].kind == .Conflict
+    assert mood_of(f, needs, NOW) == .Feral
+}
+
+test "needs are always heaviest first" (seed: u64, mut t: std.Tape) {
+    let f = Facts {
+        changed: t.pick(60), untracked: t.pick(12), conflicts: t.pick(3), ahead: t.pick(30),
+        behind: t.pick(30), stashes: t.pick(3), todos: t.pick(40), detached: t.pick(2) == 1,
+        has_remote: t.pick(2) == 1, ..tidy_repo()
+    }
+    let needs = needs_of(f, NOW + t.pick(5) * 86400)
+    for i in 1..std.num.max(needs.len(), 1) { assert needs[i - 1].heft >= needs[i].heft }
+}
+
+/// Reads one word the way a POSIX shell does, or `.None` if a shell would do anything else with it.
+fn shell_word(s: str) -> Option<str> {
+    let out: Vec<u8> = []
+    let quoted = false
+    let i: u64 = 0
+    while i < s.len() {
+        let b = s.byte(i)
+        if b == '\'' {
+            quoted = !quoted
+        } else if quoted {
+            out.push(b)
+        } else if b == '\\' {
+            i += 1
+            if i >= s.len() { return .None }
+            out.push(s.byte(i))
+        } else {
+            let safe = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+                || b == '/' || b == '.' || b == '_' || b == '-'
+            if !safe { return .None }
+            out.push(b)
+        }
+        i += 1
+    }
+    if quoted { return .None }
+    .Some(std.text.from_utf8(out) ?? "not utf-8")
+}
+
+test "a quoted branch name is exactly one shell word" (seed: u64, mut t: std.Tape) {
+    let nasty: [str; 14] = ["a", "Z", "7", "-", "/", ".", "_", "'", "$$", "`", ";", "\"", "\\", "é"]
+    let name = ""
+    for _ in 0..t.pick(12) { name.push(nasty[t.pick(14)]) }
+    assert shell_word(quote(name)) == Option.Some(name)
+}
+
+test "everyday branch names stay unquoted" {
+    assert quote("fix/login-2") == "fix/login-2"
+    assert quote("it's") == "'it'\\''s'"
+    assert quote("") == "''"
+}
+
+test "control characters never reach the terminal" {
+    assert tidy("a\x1b[31mb\n") == "a?[31mb?"
+    assert !is_clean("a\tb")
+    assert is_clean("café")
+}
+
+test "the same commit hatches the same creature" (seed: u64, mut t: std.Tape) {
+    let s = t.pick(std.u64.MAX)
+    assert hatch(s) == hatch(s)
+}
+
+test "every creature in every mood fits its column" {
+    let moods: Vec<Mood> = [.Egg, .Asleep, .Content, .Peckish, .Fretful, .Feral]
+    let seen: Vec<Species> = []
+    for s in 0..400u64 {
+        let b = hatch(s * 7919)
+        if !seen.contains(b.species) { seen.push(b.species) }
+        for m in moods {
+            for row in draw(b, m) { assert row.len() < ART_WIDTH }
+        }
+    }
+    assert seen.len() == 7
+}
+
+test "plain output is one tab-separated line per need, and tiny is one line" {
+    provide { Git.Canned } {
+        let v = visit(NOW)?
+        let text = plain(v)
+        assert text.lines().len() == v.needs.len()
+        for line in text.lines() { assert line.split("\t").len() == 4 }
+        assert tiny(v, false).lines().len() == 1
+        assert portrait(v, false).contains("git branch -d old-idea")
+        assert !portrait(v, false).contains("\x1b")
+    }
+}

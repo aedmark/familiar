@@ -1,0 +1,199 @@
+/// Hatches a creature from a repository's first commit, and gives it a voice.
+/// The same commit always hatches the same creature, on every machine that clones it.
+namespace familiar
+
+@derive(Copy, Eq, Show)
+pub enum Species { Cat, Owl, Toad, Moth, Ghost, Bat, Snail }
+
+@derive(Eq, Show)
+pub struct Beast {
+    seed: u64
+    species: Species
+    name: str
+    title: str
+    hat: str
+}
+
+const SPECIES: [Species; 7] = [.Cat, .Owl, .Toad, .Moth, .Ghost, .Bat, .Snail]
+const HEADS: [str; 16] = [
+    "Crumb", "Soot", "Fen", "Nettle", "Bram", "Pud", "Tansy", "Mur",
+    "Thistle", "Ember", "Gris", "Moss", "Pickle", "Dusk", "Bobbin", "Quill",
+]
+const TAILS: [str; 14] = [
+    "whisker", "wick", "ling", "bottom", "mump", "kin", "worth",
+    "snout", "button", "wobble", "thimble", "gloom", "berry", "foot",
+]
+const TITLES: [str; 14] = [
+    "keeper of buttons", "the twice-lost", "of the damp cellar", "warden of semicolons",
+    "eater of crumbs", "the mostly awake", "who counts the stairs", "of no fixed attic",
+    "friend to spiders", "the politely ominous", "collector of lost socks", "of the lower shelf",
+    "who heard that", "the unionised",
+]
+const HATS: [str; 8] = ["", "", "_^_", "vVv", "~*~", " i ", "\\|/", ".o."]
+
+/// The seed inside a commit hash: its first 16 hex digits.
+pub fn seed_of(hash: str) -> u64 {
+    if hash.len() < 16 { return 0 }
+    std.num.parse_u64_radix(hash[0..16], 16) ?? 0
+}
+
+pub fn hatch(seed: u64) -> Beast {
+    let r = std.rand.seeded(seed)
+    let species = SPECIES[r.below(SPECIES.len())]
+    let head = HEADS[r.below(HEADS.len())]
+    let tail = TAILS[r.below(TAILS.len())]
+    let title = TITLES[r.below(TITLES.len())]
+    let hat = HATS[r.below(HATS.len())]
+    Beast { seed, species, name: "$head$tail", title: title.clone(), hat: hat.clone() }
+}
+
+pub fn species_name(s: Species) -> str {
+    match s {
+        .Cat => "an attic cat"
+        .Owl => "a filing owl"
+        .Toad => "a cellar toad"
+        .Moth => "a lamp moth"
+        .Ghost => "a minor ghost"
+        .Bat => "a belfry bat"
+        .Snail => "a post snail"
+    }
+}
+
+pub fn mood_name(m: Mood) -> str {
+    match m {
+        .Egg => "unhatched"
+        .Asleep => "asleep"
+        .Content => "content"
+        .Peckish => "peckish"
+        .Fretful => "fretful"
+        .Feral => "feral"
+    }
+}
+
+fn eye(m: Mood) -> str {
+    match m {
+        .Egg | .Asleep => "-"
+        .Content => "^"
+        .Peckish => "o"
+        .Fretful => "O"
+        .Feral => "@"
+    }
+}
+
+fn mouth(m: Mood) -> str {
+    match m {
+        .Egg | .Asleep => "_"
+        .Content => "w"
+        .Peckish => "."
+        .Fretful => "~"
+        .Feral => "#"
+    }
+}
+
+/// The whole creature, one string per line, no line wider than 16 columns.
+pub fn draw(b: Beast, m: Mood) -> Vec<str> {
+    if m is .Egg { return ["     .-.", "    /  .\\", "   |  '  |", "    \\___/"] }
+    let e = eye(m)
+    let u = mouth(m)
+    let body: Vec<str> = match b.species {
+        .Cat => ["    /\\_/\\", "   ( $e$u$e )", "    > ^ <"]
+        .Owl => ["    ,___,", "    ($e,$e)", "    /)_)", "    -\"-\"-"]
+        .Toad => ["   ($e)_($e)", "   (  $u  )", "  ^^ ~~~ ^^"]
+        .Moth => ["    \\_ _/", "  /\\($e $e)/\\", "  \\/ |=| \\/", "     '-'"]
+        .Ghost => ["     .-.", "    ($e $e)", "    | $u |", "    '~~~'"]
+        .Bat => ["  /\\ ^_^ /\\", " /  ($e$u$e)  \\", " ^^^^(_)^^^^"]
+        .Snail => ["   $e $e  .--.", "    \\|_/ @  \\", "    (__\\____/"]
+    }
+    let out: Vec<str> = []
+    // A snail wears its hat on the shell; everyone else has the head in the middle.
+    if !b.hat.is_empty() {
+        out.push(if b.species is .Snail { "        ${b.hat}" } else { "     ${b.hat}" })
+    }
+    out.append_move(move body)
+    out
+}
+
+/// The creature's face alone, for a shell prompt.
+pub fn face(m: Mood) -> str {
+    if m is .Egg { "(  )" } else { "(${eye(m)}${mouth(m)}${eye(m)})" }
+}
+
+fn pick(b: Beast, day: u64, salt: u64, lines: Vec<str>) -> str {
+    let r = std.rand.seeded(std.rand.splitmix_word(b.seed, day * 64 + salt))
+    lines[r.below(lines.len())].clone()
+}
+
+/// What it says about one need. The line changes daily and holds still within a day.
+pub fn grumble(b: Beast, need: Need, day: u64) -> str {
+    let n = need.n
+    match need.kind {
+        .Conflict => pick(b, day, 1, [
+            "Two truths are fighting in the hall. One of them bit me.",
+            "There are arrows in the files. <<<<<<< Like that. Make them stop.",
+            "Everyone is right and nothing compiles.",
+        ])
+        .Adrift => pick(b, day, 2, [
+            "We are standing on no branch at all. Don't look down.",
+            "The tree is over there. We are over here.",
+            "I have untied us from the dock. Was that not what you wanted?",
+        ])
+        .Homeless => pick(b, day, 3, [
+            "If this machine takes a bath, I go with it.",
+            "There is only one of me, and you keep coffee on the desk.",
+            "Other familiars have a second home. I mention it lightly.",
+        ])
+        .Changed => pick(b, day, 4, [
+            "I have $n half-finished things in my nest. I counted twice.",
+            "You put $n things down and never said where they live.",
+            "Nothing is committed. Least of all you.",
+        ])
+        .Untracked => pick(b, day, 5, [
+            "Strangers in the pantry: $n. Shall I bite them or learn their names?",
+            "There are $n things here that nobody has introduced.",
+            "I found something behind the skirting. I found it $n times.",
+        ])
+        .Ahead => pick(b, day, 6, [
+            "The post is piling up by the door: $n so far.",
+            "You wrote $n lovely letters and sent none of them.",
+            "I licked the envelopes. All $n. Please post them.",
+        ])
+        .Behind => pick(b, day, 7, [
+            "News has come from upstream. It is getting cold.",
+            "The others have moved on without us, by $n.",
+            "Somebody has been busy, and it was not us.",
+        ])
+        .Stash => pick(b, day, 8, [
+            "You buried something under the floorboards. It has started to hum.",
+            "I sat on your stash. It is warm now. Is it meant to be warm?",
+            "I remember what is in the stash. Do you?",
+        ])
+        .Merged => pick(b, day, 9, [
+            "These branches have done their work. Let them be firewood.",
+            "Dead wood: $n. I could nest in it, but I have standards.",
+            "The leaves have dropped. You may prune.",
+        ])
+        .Todo => pick(b, day, 10, [
+            "You left $n notes to yourself. I have been reading them aloud.",
+            "$n promises, in your handwriting.",
+            "Someone keeps writing TODO on the walls. $n times, now.",
+        ])
+    }
+}
+
+/// What it says when there is nothing to fix.
+pub fn idle_words(b: Beast, m: Mood, day: u64) -> str {
+    match m {
+        .Egg => "It is warm, and it ticks. Make a first commit and see what comes out."
+        .Asleep => pick(b, day, 11, [
+            "Zzz. All tidy. Wake me when you have an idea.",
+            "It dreams of a green build.",
+            "Zzz. Mind the dust.",
+        ])
+        _ => pick(b, day, 12, [
+            "Everything is where it should be. I checked under the bed.",
+            "I have nothing to report and I am reporting it.",
+            "All is well. I shall sit in this patch of sun.",
+            "Tidy. Suspiciously tidy. Well done.",
+        ])
+    }
+}

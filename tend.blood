@@ -1,0 +1,106 @@
+/// Turns facts into needs: what is wrong, how much it matters, and the command that helps.
+namespace familiar
+
+@derive(Copy, Eq, Show)
+pub enum Kind { Conflict, Adrift, Homeless, Changed, Untracked, Ahead, Behind, Stash, Merged, Todo }
+
+/// One thing to tend. `heft` runs from 1 (a grumble) to 3 (an emergency).
+@derive(Eq, Show)
+pub struct Need {
+    kind: Kind
+    n: u64
+    heft: u64
+    fact: str
+    fix: str
+}
+
+@derive(Copy, Eq, Show)
+pub enum Mood { Egg, Asleep, Content, Peckish, Fretful, Feral }
+
+const DAY: u64 = 86400
+
+/// Whole days from `then` to `now`; 0 when a clock has run backwards.
+pub fn days_between(then: u64, now: u64) -> u64 {
+    if now <= then { 0 } else { (now - then) / DAY }
+}
+
+/// `1 file`, `2 files`.
+pub fn count(n: u64, one: str, many: str) -> str {
+    if n == 1 { "1 $one" } else { "$n $many" }
+}
+
+/// `s` as one shell word. Branch names may legally hold `$`, `;` and quotes, and people paste these commands.
+pub fn quote(s: str) -> str {
+    let plain = !s.is_empty() && s.byte(0) != '-'
+    for i in 0..s.len() {
+        let b = s.byte(i)
+        let ok = (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9')
+            || b == '/' || b == '.' || b == '_' || b == '-'
+        if !ok { plain = false }
+    }
+    if plain { s.clone() } else { "'${s.replace("'", "'\\''")}'" }
+}
+
+/// Everything in `f` worth tending, heaviest first. A day's ordinary work in progress is not a need.
+pub fn needs_of(f: Facts, now: u64) -> Vec<Need> {
+    let out: Vec<Need> = []
+    if !f.hatched { return out }
+    let idle = days_between(f.last, now)
+    if f.conflicts > 0 {
+        out.push(Need { kind: .Conflict, n: f.conflicts, heft: 3,
+            fact: "${count(f.conflicts, "file", "files")} in conflict", fix: "git status" })
+    }
+    if f.detached {
+        out.push(Need { kind: .Adrift, n: 1, heft: 2,
+            fact: "not on any branch; new commits here are easy to lose", fix: "git switch -c keep-this" })
+    }
+    if !f.has_remote {
+        out.push(Need { kind: .Homeless, n: 1, heft: 2,
+            fact: "no remote; this disk holds the only copy", fix: "git remote add origin URL" })
+    }
+    if f.changed >= 10 || (f.changed > 0 && idle >= 2) {
+        out.push(Need { kind: .Changed, n: f.changed, heft: if f.changed >= 30 { 2 } else { 1 },
+            fact: "${count(f.changed, "file", "files")} changed and not committed", fix: "git add -p" })
+    }
+    if f.untracked >= 5 || (f.untracked > 0 && idle >= 2) {
+        out.push(Need { kind: .Untracked, n: f.untracked, heft: 1,
+            fact: "${count(f.untracked, "path", "paths")} git has never been told about", fix: "git status -u" })
+    }
+    if f.ahead >= 3 || (f.ahead > 0 && idle >= 1) {
+        out.push(Need { kind: .Ahead, n: f.ahead, heft: if f.ahead >= 20 { 2 } else { 1 },
+            fact: "${count(f.ahead, "commit", "commits")} not pushed", fix: "git push" })
+    }
+    if f.behind > 0 {
+        out.push(Need { kind: .Behind, n: f.behind, heft: if f.behind >= 20 { 2 } else { 1 },
+            fact: "${count(f.behind, "commit", "commits")} behind upstream, as of the last fetch",
+            fix: "git pull --ff-only" })
+    }
+    if f.stashes > 0 {
+        out.push(Need { kind: .Stash, n: f.stashes, heft: 1,
+            fact: "${count(f.stashes, "stash", "stashes")} put away", fix: "git stash list" })
+    }
+    if f.merged.len() > 0 {
+        let fix = "git branch -d"
+        for i in 0..std.num.min(f.merged.len(), 4) { fix.push(" ${quote(f.merged[i])}") }
+        out.push(Need { kind: .Merged, n: f.merged.len(), heft: 1,
+            fact: "${count(f.merged.len(), "branch", "branches")} already merged", fix })
+    }
+    if f.todos >= 20 {
+        out.push(Need { kind: .Todo, n: f.todos, heft: 1,
+            fact: "${count(f.todos, "line", "lines")} marked TODO, FIXME or HACK",
+            fix: "git grep -nwE 'TODO|FIXME|HACK'" })
+    }
+    out.sort_by { (a: Need, b: Need) -> Ordering => b.heft.cmp(a.heft) }
+    out
+}
+
+/// How the familiar feels about all that.
+pub fn mood_of(f: Facts, needs: Vec<Need>, now: u64) -> Mood {
+    if !f.hatched { return .Egg }
+    let heft: u64 = 0
+    for n in needs { heft += n.heft }
+    if heft >= 6 { return .Feral }
+    if heft >= 3 { return .Fretful }
+    if heft > 0 { return .Peckish }
+    if days_between(f.last, now) >= 30 { .Asleep } else { .Content }
+}

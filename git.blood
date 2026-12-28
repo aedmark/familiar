@@ -1,0 +1,167 @@
+/// Everything Familiar knows about a repository. This file asks git questions; it never changes anything.
+namespace familiar
+
+/// Git answered with an error, or could not be run at all.
+@derive(Eq, Show)
+pub struct Refused { why: str }
+
+/// One question to git. Tests answer with canned text instead of running a program.
+pub service Git {
+    fn ask(args: Vec<str>) -> str fails { Refused }
+}
+
+/// Runs the real git in `dir`.
+pub layer Git.At(dir: str): Git needs { std.sys.Process } {
+    fn ask(args: Vec<str>) -> str fails { Refused } {
+        let cmd = std.sys.command("git")
+        cmd.cwd = dir.clone()
+        // Without this flag `git status` may rewrite the index, which would make a look a touch.
+        cmd.args = ["--no-optional-locks"]
+        for a in args { cmd.args.push(a.clone()) }
+        cmd.timeout_ns = 20000000000
+        try { std.sys.Process.run(cmd)?.stdout } catch {
+            std.sys.Nonzero { output } => fail Refused { why: first_line(output.stderr) }
+            std.sys.IoError { path, kind } => fail Refused { why: "$path: $kind" }
+        }
+    }
+}
+
+/// Git explains itself at length; its first line is the reason.
+fn first_line(s: str) -> str {
+    for line in s.lines() { return line.trim() }
+    "git gave no reason"
+}
+
+/// What is true of a repository right now.
+@derive(Eq, Show)
+pub struct Facts {
+    name: str = ""
+    branch: str = ""
+    root: str = ""
+    born: u64 = 0
+    last: u64 = 0
+    hatched: bool = false
+    detached: bool = false
+    upstream: bool = false
+    has_remote: bool = false
+    changed: u64 = 0
+    untracked: u64 = 0
+    conflicts: u64 = 0
+    ahead: u64 = 0
+    behind: u64 = 0
+    stashes: u64 = 0
+    todos: u64 = 0
+    merged: Vec<str> = []
+}
+
+/// Branch names nobody should be told to delete, merged or not.
+pub fn is_trunk(name: str) -> bool {
+    match name {
+        "main" | "master" | "trunk" | "dev" | "develop" | "development" | "staging" | "production" => true
+        _ => false
+    }
+}
+
+/// Reads `git status --porcelain=v2 --branch --show-stash` into `f`.
+pub fn read_status(mut f: Facts, text: str) {
+    for line in text.lines() {
+        let w = std.text.split_whitespace(line)
+        if w.len() < 2 { continue }
+        match w[0] {
+            "1" | "2" => f.changed += 1
+            "u" => f.conflicts += 1
+            "?" => f.untracked += 1
+            "#" => {
+                if w.len() < 3 { continue }
+                match w[1] {
+                    "branch.oid" => f.hatched = w[2] != "(initial)"
+                    "branch.head" => {
+                        f.detached = w[2] == "(detached)"
+                        f.branch = w[2].clone()
+                    }
+                    "branch.upstream" => f.upstream = true
+                    "branch.ab" => {
+                        f.ahead = signed_count(w[2])
+                        if w.len() > 3 { f.behind = signed_count(w[3]) }
+                    }
+                    "stash" => f.stashes = std.num.parse_u64(w[2]) ?? 0
+                    _ => {}
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// `+3` and `-3` both read as 3.
+fn signed_count(s: str) -> u64 {
+    if s.is_empty() { return 0 }
+    std.num.parse_u64(s[1..]) ?? 0
+}
+
+/// Adds up the counts in `path:count` lines from `git grep -c`.
+pub fn sum_counts(text: str) -> u64 {
+    let total: u64 = 0
+    for line in text.lines() {
+        let cells = line.split(":")
+        total += std.num.parse_u64(cells[cells.len() - 1]) ?? 0
+    }
+    total
+}
+
+/// Merged branches that could go: not the current one, not a trunk, not checked out in another worktree.
+pub fn read_merged(text: str, current: str) -> Vec<str> {
+    let out: Vec<str> = []
+    for line in text.lines() {
+        let cells = line.split("\t")
+        let name = cells[0].clone()
+        let checked_out = cells.len() > 1 && !cells[1].is_empty()
+        if name.is_empty() || checked_out || name == current || is_trunk(name) || !is_clean(name) { continue }
+        out.push(name)
+    }
+    out
+}
+
+/// Asks git everything. Only the first question can fail; a later refusal leaves its fact at zero.
+pub fn gather() -> Facts needs { Git } fails { Refused } {
+    let f = Facts {}
+    let top = Git.ask(["rev-parse", "--show-toplevel"])?
+    f.name = tidy(std.path.file_name(top.trim()) ?? "somewhere")
+    read_status(mut f, Git.ask(["status", "--porcelain=v2", "--branch", "--show-stash"])?)
+    f.branch = tidy(f.branch)
+    f.has_remote = !(Git.ask(["remote"]) ?? "").trim().is_empty()
+    if !f.hatched { return f }
+    f.last = std.num.parse_u64((Git.ask(["log", "-1", "--format=%ct"]) ?? "").trim()) ?? 0
+    // A repository can have several first commits; the last one listed is the oldest.
+    for line in (Git.ask(["log", "--max-parents=0", "--format=%H %ct"]) ?? "").lines() {
+        let w = std.text.split_whitespace(line)
+        if w.len() == 2 {
+            f.root = w[0].clone()
+            f.born = std.num.parse_u64(w[1]) ?? 0
+        }
+    }
+    f.todos = sum_counts(Git.ask(["grep", "-cIwE", "TODO|FIXME|HACK"]) ?? "")
+    f.merged = read_merged(Git.ask([
+        "for-each-ref", "--merged=HEAD", "--format=%(refname:short)%09%(worktreepath)", "refs/heads",
+    ]) ?? "", f.branch)
+    f
+}
+
+/// Whether `s` is free of control characters, which a terminal would obey instead of show.
+pub fn is_clean(s: str) -> bool {
+    for c in s.chars() {
+        let u: u32 = c
+        if u < 32 || (u >= 127 && u < 160) { return false }
+    }
+    true
+}
+
+/// `s` with each control character replaced by `?`.
+pub fn tidy(s: str) -> str {
+    let out = ""
+    for c in s.chars() {
+        let u: u32 = c
+        if u < 32 || (u >= 127 && u < 160) { out.push("?") } else { std.text.push_char(mut out, c) }
+    }
+    out
+}

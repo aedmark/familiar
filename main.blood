@@ -1,0 +1,122 @@
+/// Familiar: a small creature that lives in a git repository and tells you how it is doing.
+namespace familiar
+
+/// A small creature that lives in your git repository and tells you what needs tending. It only looks; it never changes anything.
+@derive(cli.Command)
+@cli.Command(name: "familiar", version: "0.1.0")
+pub struct Args {
+    @cli.Command(help: "One short line, for a shell prompt")
+    tiny: bool,
+    @cli.Command(help: "No creature: one need per line, tab-separated (weight, count, fact, fix)")
+    plain: bool,
+    @cli.Command(help: "Exit 1 when anything needs tending")
+    check: bool,
+    @cli.Command(positional: true, help: "The repository to look at (default: here)")
+    dir: Option<str>,
+}
+
+/// Everything one visit found out.
+pub struct Visit { facts: Facts, needs: Vec<Need>, mood: Mood, beast: Beast, now: u64 }
+
+pub fn visit(now: u64) -> Visit needs { Git } fails { Refused } {
+    let facts = gather()?
+    let needs = needs_of(facts, now)
+    let mood = mood_of(facts, needs, now)
+    let beast = hatch(seed_of(facts.root))
+    Visit { facts, needs, mood, beast, now }
+}
+
+/// Text wrapped in one ANSI style, or left alone when colour is off.
+fn paint(s: str, code: str, on: bool) -> str {
+    if on { "\x1b[${code}m$s\x1b[0m" } else { s.clone() }
+}
+
+fn mood_color(m: Mood) -> str {
+    match m {
+        .Egg => "37"
+        .Asleep => "34"
+        .Content => "32"
+        .Peckish => "33"
+        .Fretful => "35"
+        .Feral => "31"
+    }
+}
+
+const ART_WIDTH: u64 = 17
+
+pub fn portrait(v: Visit, color: bool) -> str {
+    let tint = mood_color(v.mood)
+    let day = v.now / 86400
+    let home = "haunting ${v.facts.name} for ${count(days_between(v.facts.born, v.now), "day", "days")}"
+    let label: Vec<str> = if v.mood is .Egg {
+        [paint("An egg", "1", color), "found in ${v.facts.name}"]
+    } else {
+        ["${paint(v.beast.name, "1", color)}, ${v.beast.title}", "${species_name(v.beast.species)}, $home"]
+    }
+    label.push("mood: ${paint(mood_name(v.mood), tint, color)}")
+
+    let art = draw(v.beast, v.mood)
+    // The label sits beside the feet, so a hat adds height without pushing the words about.
+    let drop = if art.len() > label.len() { art.len() - label.len() } else { 0 }
+    let out = "\n"
+    for i in 0..std.num.max(art.len(), label.len()) {
+        let row = ""
+        std.text.push_pad_end(mut row, if i < art.len() { art[i].clone() } else { "" }, ART_WIDTH, std.text.Char(32))
+        let words = if i >= drop && i - drop < label.len() { label[i - drop].clone() } else { "" }
+        if words.is_empty() { row = std.text.trim_end(row) }
+        out.push("${paint(row, tint, color)}$words\n")
+    }
+    out.push("\n")
+    if v.needs.is_empty() { out.push("  \"${idle_words(v.beast, v.mood, day)}\"\n\n") }
+    for n in v.needs {
+        out.push("  \"${grumble(v.beast, n, day)}\"\n")
+        out.push("    ${paint(n.fact, "2", color)}\n")
+        out.push("    ${paint("$$ ${n.fix}", "36", color)}\n\n")
+    }
+    out
+}
+
+/// `(o.o) 3`: the face, and how many things need tending.
+pub fn tiny(v: Visit, color: bool) -> str {
+    let tail = if v.needs.is_empty() { "" } else { " ${v.needs.len()}" }
+    "${paint("${face(v.mood)}$tail", mood_color(v.mood), color)}\n"
+}
+
+pub fn plain(v: Visit) -> str {
+    let out = ""
+    for n in v.needs { out.push("${n.heft}\t${n.n}\t${n.fact}\t${n.fix}\n") }
+    out
+}
+
+/// Whether to use colour: a terminal is listening, and nobody has asked for `NO_COLOR`.
+fn wants_color() -> bool needs { std.sys.Env, std.sys.Stdio } {
+    let refused = !(std.sys.Env.var("NO_COLOR") ?? "").is_empty()
+    let dumb = (std.sys.Env.var("TERM") ?? "") == "dumb"
+    std.sys.Stdio.is_tty(1) && !refused && !dumb
+}
+
+fn run(args: Args) -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Clock }
+    fails { std.sys.IoError, Refused } {
+    let now = std.num.max(std.sys.Clock.wall().ns / 1000000000, 0).to_u64()
+    let dir = match args.dir { .Some(d) => d.clone(), .None => "." }
+    provide { Git.At(dir) } {
+        let v = visit(now)?
+        let color = wants_color()
+        let text = if args.plain { plain(v) } else if args.tiny { tiny(v, color) } else { portrait(v, color) }
+        std.sys.Stdio.write_out(text)?
+        if args.check && !v.needs.is_empty() { 1 } else { 0 }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Process, std.sys.Clock } {
+    try {
+        run(cli.parse<Args>(std.os.args())?)?
+    } catch {
+        std.sys.IoError { .. } => 2,
+        Refused { why } => {
+            std.sys.Stdio.eprintln("familiar: nothing to haunt here ($why)")
+            2
+        }
+        u => cli.report(u),
+    }
+}
